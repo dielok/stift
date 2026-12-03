@@ -1,0 +1,29 @@
+{
+  "name": "stift",
+  "version": "0.1.0",
+  "description": "Ein minimalistischer Markdown-Editor mit Satz- und Absatzfokus.",
+  "main": "main.js",
+  "license": "Apache-2.0",
+  "author": "dielok",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "dist": "electron-builder",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.dielok.stift",
+    "productName": "Stift",
+    "files": ["main.js", "preload.js", "index.html"],
+    "directories": { "buildResources": "build" },
+    "mac": { "category": "public.app-category.productivity", "icon": "build/stift.icns", "target": ["dmg", "zip"], "fileAssociations": [{ "ext": "md", "name": "Markdown Document", "role": "Editor" }] },
+    "win": { "icon": "build/stift.ico", "target": ["nsis", "zip"], "fileAssociations": [{ "ext": "md", "name": "Markdown Document" }] },
+    "linux": { "icon": "build/stift.png", "category": "Office", "target": ["AppImage", "deb"] }
+  }
+}
