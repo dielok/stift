@@ -4,10 +4,24 @@ const path = require('node:path');
 
 let mainWindow;
 const authorizedFiles = new Set();
+let knownFilesPath;
 const markdownFilters = [{ name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }];
 
 function sendMenuAction(action) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('stift:menu', action);
+}
+
+async function loadKnownFiles() {
+  try {
+    const known = JSON.parse(await fs.readFile(knownFilesPath, 'utf8'));
+    if (Array.isArray(known)) known.filter(item => typeof item === 'string').forEach(item => authorizedFiles.add(item));
+  } catch { /* First launch: no saved file list yet. */ }
+}
+
+async function rememberFile(filePath) {
+  authorizedFiles.add(filePath);
+  await fs.mkdir(path.dirname(knownFilesPath), { recursive: true });
+  await fs.writeFile(knownFilesPath, JSON.stringify([...authorizedFiles]), 'utf8');
 }
 
 function createMenu() {
@@ -73,7 +87,7 @@ ipcMain.handle('stift:open-markdown', async () => {
   const filePath = result.filePaths[0];
   try {
     const content = await fs.readFile(filePath, 'utf8');
-    authorizedFiles.add(filePath);
+    await rememberFile(filePath);
     return { canceled: false, filePath, content };
   } catch (error) {
     dialog.showErrorBox('Datei konnte nicht geöffnet werden', error.message);
@@ -103,7 +117,7 @@ ipcMain.handle('stift:save-markdown', async (_event, request = {}) => {
 
   try {
     await fs.writeFile(filePath, request.content, 'utf8');
-    authorizedFiles.add(filePath);
+    await rememberFile(filePath);
     return { canceled: false, filePath };
   } catch (error) {
     dialog.showErrorBox('Datei konnte nicht gespeichert werden', error.message);
@@ -117,8 +131,10 @@ ipcMain.on('stift:set-title', (event, title) => {
   mainWindow.setTitle(safeTitle ? `${safeTitle} — Stift` : 'Stift');
 });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   app.setName('Stift');
+  knownFilesPath = path.join(app.getPath('userData'), 'known-markdown-files.json');
+  await loadKnownFiles();
   createMenu();
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
