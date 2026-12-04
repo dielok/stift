@@ -6,9 +6,10 @@ contextBridge.exposeInMainWorld('stift', {
   getDatabaseInfo: () => ipcRenderer.invoke('stift:database-info'),
   loadDatabase: () => ipcRenderer.invoke('stift:database-load'),
   saveDatabase: (documents) => ipcRenderer.invoke('stift:database-save', documents),
-  finishClosing: (documents) => ipcRenderer.invoke('stift:finish-closing', documents),
+  getStartupState: () => ipcRenderer.invoke('stift:startup-state'),
+  finishClosing: (request) => ipcRenderer.invoke('stift:finish-closing', request),
   onPrepareClose: (callback) => {
-    if (typeof callback === 'function') ipcRenderer.on('stift:prepare-close', callback);
+    if (typeof callback === 'function') ipcRenderer.on('stift:prepare-close', () => callback());
   },
   onCloseFailed: (callback) => {
     if (typeof callback === 'function') ipcRenderer.on('stift:close-failed', (_event, message) => callback(message));

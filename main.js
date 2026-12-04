@@ -6,6 +6,10 @@ const path = require('node:path');
 let mainWindow;
 let closeRequestPending = false;
 let allowWindowClose = false;
+let isQuitting = false;
+let resumeDocumentId = null;
+let quitCleanupStarted = false;
+let allowQuitAfterCleanup = false;
 const authorizedFiles = new Set();
 let knownFilesPath;
 let databasePath;
@@ -230,10 +234,24 @@ ipcMain.handle('stift:database-save', async (_event, docs) => {
   return queueDatabaseSave(databasePath, docs);
 });
 
-ipcMain.handle('stift:finish-closing', async (event, docs) => {
+ipcMain.handle('stift:startup-state', () => {
+  const state = { resumeDocumentId };
+  resumeDocumentId = null;
+  return state;
+});
+
+ipcMain.handle('stift:finish-closing', async (event, request = {}) => {
   if (event.sender !== mainWindow?.webContents) throw new Error('Ungültige Anfrage zum Schließen.');
   try {
+    let docs = normalizeDatabaseDocs(request.docs);
+    const activeId = typeof request.documentId === 'string' ? request.documentId : null;
+    const removeEmptyCurrent = process.platform !== 'darwin' || isQuitting;
+    const active = docs.find((doc) => doc.id === activeId);
+    if (removeEmptyCurrent && active && !active.body.trim()) docs = docs.filter((doc) => doc.id !== activeId);
     await queueDatabaseSave(databasePath, docs);
+    resumeDocumentId = process.platform === 'darwin' && !isQuitting && docs.some((doc) => doc.id === activeId)
+      ? activeId
+      : null;
     const window = mainWindow;
     closeRequestPending = false;
     allowWindowClose = true;
@@ -307,6 +325,28 @@ ipcMain.handle('stift:open-markdown', async () => {
     dialog.showErrorBox('Datei konnte nicht geöffnet werden', error.message);
     return { canceled: true };
   }
+
+app.on('before-quit', (event) => {
+  isQuitting = true;
+  if (allowQuitAfterCleanup || process.platform !== 'darwin' || mainWindow || !resumeDocumentId || quitCleanupStarted) return;
+  event.preventDefault();
+  quitCleanupStarted = true;
+  const lastDocumentId = resumeDocumentId;
+  (async () => {
+    try {
+      const stored = await readEncryptedDatabase(databasePath);
+      const lastDocument = stored.docs.find((doc) => doc.id === lastDocumentId);
+      if (lastDocument && !lastDocument.body.trim()) {
+        await queueDatabaseSave(databasePath, stored.docs.filter((doc) => doc.id !== lastDocumentId));
+      }
+    } catch (error) {
+      console.error('Die letzte leere Notiz konnte beim Beenden nicht bereinigt werden:', error);
+    }
+    resumeDocumentId = null;
+    allowQuitAfterCleanup = true;
+    app.quit();
+  })();
+});
 });
 
 ipcMain.handle('stift:save-markdown', async (_event, request = {}) => {
