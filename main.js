@@ -1,11 +1,16 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, safeStorage } = require('electron');
+const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
 let mainWindow;
 const authorizedFiles = new Set();
 let knownFilesPath;
+let databasePath;
+let databaseSettingsPath;
+let databaseWriteQueue = Promise.resolve();
 const markdownFilters = [{ name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }];
+const databaseHeader = Buffer.from('STIFT-ENCRYPTED-DB-1\n', 'utf8');
 
 function sendMenuAction(action) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('stift:menu', action);
@@ -22,6 +27,96 @@ async function rememberFile(filePath) {
   authorizedFiles.add(filePath);
   await fs.mkdir(path.dirname(knownFilesPath), { recursive: true });
   await fs.writeFile(knownFilesPath, JSON.stringify([...authorizedFiles]), 'utf8');
+}
+
+async function requireDatabaseEncryption() {
+  if (typeof safeStorage.isAsyncEncryptionAvailable !== 'function'
+    || typeof safeStorage.encryptStringAsync !== 'function'
+    || typeof safeStorage.decryptStringAsync !== 'function') {
+    throw new Error('Diese Electron-Version unterstützt die benötigte sichere Verschlüsselung nicht.');
+  }
+  if (!await safeStorage.isAsyncEncryptionAvailable()) {
+    throw new Error('Der System-Schlüsselbund ist nicht verfügbar. Die Datenbank wurde nicht geöffnet oder gespeichert.');
+  }
+  const backend = safeStorage.getSelectedStorageBackend?.();
+  if (backend === 'basic_text') {
+    throw new Error('Es ist kein sicherer System-Schlüsselbund verfügbar. Richte auf Linux GNOME Keyring oder KWallet ein und starte Stift erneut.');
+  }
+  return backend || 'System-Schlüsselbund';
+}
+
+function normalizeDatabaseDocs(value) {
+  if (!Array.isArray(value)) throw new TypeError('Die Datenbank muss eine Dokumentliste enthalten.');
+  return value.map((doc) => {
+    if (!doc || typeof doc !== 'object' || typeof doc.id !== 'string' || typeof doc.body !== 'string') {
+      throw new TypeError('Die Datenbank enthält ein ungültiges Dokument.');
+    }
+    return {
+      id: doc.id,
+      body: doc.body,
+      updated: Number.isFinite(Number(doc.updated)) ? Number(doc.updated) : Date.now(),
+      filePath: typeof doc.filePath === 'string' ? doc.filePath : null,
+    };
+  });
+}
+
+async function readEncryptedDatabase(filePath) {
+  let contents;
+  try {
+    contents = await fs.readFile(filePath);
+  } catch (error) {
+    if (error.code === 'ENOENT') return { exists: false, docs: [] };
+    throw error;
+  }
+
+  await requireDatabaseEncryption();
+  if (contents.length <= databaseHeader.length || !contents.subarray(0, databaseHeader.length).equals(databaseHeader)) {
+    throw new Error('Die ausgewählte Datei ist keine gültige verschlüsselte Stift-Datenbank.');
+  }
+  const decrypted = await safeStorage.decryptStringAsync(contents.subarray(databaseHeader.length));
+  let plaintext = decrypted.result;
+  if (decrypted.shouldReEncrypt) {
+    plaintext = (await safeStorage.decryptStringAsync(contents.subarray(databaseHeader.length))).result;
+  }
+  const docs = normalizeDatabaseDocs(JSON.parse(plaintext));
+  if (decrypted.shouldReEncrypt) await writeEncryptedDatabase(filePath, JSON.stringify(docs));
+  return { exists: true, docs };
+}
+
+async function writeEncryptedDatabase(filePath, serializedDocs) {
+  await requireDatabaseEncryption();
+  const encrypted = await safeStorage.encryptStringAsync(serializedDocs);
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  const temporaryPath = `${filePath}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+  try {
+    await fs.writeFile(temporaryPath, Buffer.concat([databaseHeader, encrypted]), { mode: 0o600 });
+    await fs.rename(temporaryPath, filePath);
+  } catch (error) {
+    await fs.rm(temporaryPath, { force: true }).catch(() => {});
+    throw error;
+  }
+}
+
+function queueDatabaseSave(filePath, docs) {
+  const serializedDocs = JSON.stringify(normalizeDatabaseDocs(docs));
+  const write = databaseWriteQueue.catch(() => {}).then(() => writeEncryptedDatabase(filePath, serializedDocs));
+  databaseWriteQueue = write;
+  return write.then(() => ({ path: filePath }));
+}
+
+async function saveDatabasePath(filePath) {
+  const temporaryPath = `${databaseSettingsPath}.${process.pid}.tmp`;
+  await fs.mkdir(path.dirname(databaseSettingsPath), { recursive: true });
+  await fs.writeFile(temporaryPath, JSON.stringify({ databasePath: filePath }), 'utf8');
+  await fs.rename(temporaryPath, databaseSettingsPath);
+}
+
+async function loadDatabasePath() {
+  try {
+    const stored = JSON.parse(await fs.readFile(databaseSettingsPath, 'utf8'));
+    if (typeof stored.databasePath === 'string' && path.isAbsolute(stored.databasePath)) return stored.databasePath;
+  } catch { /* First launch or an unreadable preference: use the default path. */ }
+  return path.join(app.getPath('userData'), 'stift-database.enc');
 }
 
 function createMenu() {
@@ -77,6 +172,68 @@ function createWindow() {
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
   mainWindow.on('closed', () => { mainWindow = null; });
 }
+
+ipcMain.handle('stift:database-info', async () => {
+  let encryptionAvailable = false;
+  let encryptionBackend = 'nicht verfügbar';
+  try {
+    encryptionAvailable = await safeStorage.isAsyncEncryptionAvailable();
+    encryptionBackend = safeStorage.getSelectedStorageBackend?.() || 'System-Schlüsselbund';
+    if (encryptionBackend === 'basic_text') encryptionAvailable = false;
+  } catch { /* The settings view reports that encryption is unavailable. */ }
+  return { path: databasePath, encrypted: true, encryptionAvailable, encryptionBackend };
+});
+
+ipcMain.handle('stift:database-load', async () => readEncryptedDatabase(databasePath));
+
+ipcMain.handle('stift:database-save', async (_event, docs) => {
+  return queueDatabaseSave(databasePath, docs);
+});
+
+ipcMain.handle('stift:database-choose-location', async () => {
+  try {
+    await requireDatabaseEncryption();
+    await databaseWriteQueue.catch(() => {});
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Speicherort für die verschlüsselte Datenbank wählen',
+      defaultPath: path.dirname(databasePath),
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (result.canceled || !result.filePaths[0]) return { canceled: true };
+
+    const nextPath = path.join(result.filePaths[0], 'Stift-Datenbank.enc');
+    if (path.resolve(nextPath) === path.resolve(databasePath)) return { canceled: false, path: databasePath };
+
+    const existing = await readEncryptedDatabase(nextPath);
+    if (existing.exists) {
+      const decision = await dialog.showMessageBox(mainWindow, {
+        type: 'question',
+        message: 'An diesem Ort liegt bereits eine Stift-Datenbank.',
+        detail: 'Soll diese Datenbank geöffnet werden? Die bisherige Datenbank bleibt an ihrem Speicherort erhalten.',
+        buttons: ['Abbrechen', 'Vorhandene Datenbank öffnen'],
+        defaultId: 1,
+        cancelId: 0,
+      });
+      if (decision.response !== 1) return { canceled: true };
+      await saveDatabasePath(nextPath);
+      databasePath = nextPath;
+      return { canceled: false, path: databasePath, switched: true, docs: existing.docs };
+    }
+
+    const current = await readEncryptedDatabase(databasePath);
+    await writeEncryptedDatabase(nextPath, JSON.stringify(current.docs));
+    await saveDatabasePath(nextPath);
+    databasePath = nextPath;
+    return { canceled: false, path: databasePath, switched: false };
+  } catch (error) {
+    return { canceled: true, error: error.message };
+  }
+});
+
+ipcMain.handle('stift:show-error', async (_event, message) => {
+  if (typeof message !== 'string') return;
+  await dialog.showMessageBox(mainWindow, { type: 'error', title: 'Stift', message: message.slice(0, 1000) });
+});
 
 ipcMain.handle('stift:open-markdown', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
@@ -134,7 +291,10 @@ ipcMain.on('stift:set-title', (event, title) => {
 
 app.whenReady().then(async () => {
   app.setName('Stift');
-  knownFilesPath = path.join(app.getPath('userData'), 'known-markdown-files.json');
+  const userDataPath = app.getPath('userData');
+  knownFilesPath = path.join(userDataPath, 'known-markdown-files.json');
+  databaseSettingsPath = path.join(userDataPath, 'settings.json');
+  databasePath = await loadDatabasePath();
   await loadKnownFiles();
   if (process.platform === 'darwin') app.dock.setIcon(nativeImage.createFromPath(path.join(__dirname, 'build', 'stift.png')));
   createMenu();

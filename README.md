@@ -1,6 +1,6 @@
 # Stift for Desktop
 
-A small Electron desktop app for distraction-free Markdown writing. It starts with a fresh blank note and places the caret in the editor immediately. Documents and preferences stay in the app's local browser storage; Markdown files are opened and saved through native file dialogs.
+A small Electron desktop app for distraction-free Markdown writing. It starts with a fresh blank note and places the caret in the editor immediately. Preferences stay in local app storage. Notes are kept in an encrypted database whose folder can be selected in Settings; existing browser-stored notes are migrated into it on first launch. Markdown files are opened and saved through native file dialogs.
 
 ## Requirements
 
@@ -38,4 +38,4 @@ The macOS Dock icon is loaded from `build/stift.png` while running from source. 
 
 ## Security
 
-The renderer runs with context isolation, sandboxing and Node integration disabled. A narrow preload bridge exposes only the open/save dialogs and native menu actions.
+The renderer runs with context isolation, sandboxing and Node integration disabled. A narrow preload bridge exposes the open/save dialogs, encrypted database operations, and native menu actions. The database is encrypted through Electron safeStorage and the operating system's key store. Stift refuses to save when a secure key store is unavailable. The encrypted database is tied to the same user account and machine key store; changing its folder copies the database and leaves the previous file as a backup.
