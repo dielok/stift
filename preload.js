@@ -6,6 +6,13 @@ contextBridge.exposeInMainWorld('stift', {
   getDatabaseInfo: () => ipcRenderer.invoke('stift:database-info'),
   loadDatabase: () => ipcRenderer.invoke('stift:database-load'),
   saveDatabase: (documents) => ipcRenderer.invoke('stift:database-save', documents),
+  finishClosing: (documents) => ipcRenderer.invoke('stift:finish-closing', documents),
+  onPrepareClose: (callback) => {
+    if (typeof callback === 'function') ipcRenderer.on('stift:prepare-close', callback);
+  },
+  onCloseFailed: (callback) => {
+    if (typeof callback === 'function') ipcRenderer.on('stift:close-failed', (_event, message) => callback(message));
+  },
   chooseDatabaseLocation: () => ipcRenderer.invoke('stift:database-choose-location'),
   showError: (message) => ipcRenderer.invoke('stift:show-error', message),
   setDarkMode: (enabled) => ipcRenderer.invoke('stift:set-dark-mode', enabled === true),

@@ -4,6 +4,8 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 
 let mainWindow;
+let closeRequestPending = false;
+let allowWindowClose = false;
 const authorizedFiles = new Set();
 let knownFilesPath;
 let databasePath;
@@ -171,6 +173,8 @@ function createMenu() {
 }
 
 function createWindow() {
+  closeRequestPending = false;
+  allowWindowClose = false;
   mainWindow = new BrowserWindow({
     width: 1180,
     height: 820,
@@ -190,6 +194,13 @@ function createWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  mainWindow.on('close', (event) => {
+    if (allowWindowClose) return;
+    event.preventDefault();
+    if (closeRequestPending) return;
+    closeRequestPending = true;
+    mainWindow.webContents.send('stift:prepare-close');
+  });
   mainWindow.once('ready-to-show', () => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
   });
@@ -213,6 +224,22 @@ ipcMain.handle('stift:database-load', async () => readEncryptedDatabase(database
 
 ipcMain.handle('stift:database-save', async (_event, docs) => {
   return queueDatabaseSave(databasePath, docs);
+});
+
+ipcMain.handle('stift:finish-closing', async (event, docs) => {
+  if (event.sender !== mainWindow?.webContents) throw new Error('Ungültige Anfrage zum Schließen.');
+  try {
+    await queueDatabaseSave(databasePath, docs);
+    const window = mainWindow;
+    closeRequestPending = false;
+    allowWindowClose = true;
+    window.close();
+    return { closed: true };
+  } catch (error) {
+    closeRequestPending = false;
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('stift:close-failed', error.message);
+    throw error;
+  }
 });
 
 ipcMain.handle('stift:database-choose-location', async () => {
