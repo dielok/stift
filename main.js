@@ -184,6 +184,10 @@ function createWindow() {
     backgroundColor: darkMode ? '#070c12' : '#f4f4f2',
     show: false,
     icon: path.join(__dirname, 'build', 'stift.png'),
+    ...(process.platform === 'darwin' ? {
+      titleBarStyle: 'hidden',
+      trafficLightPosition: { x: 16, y: 19 },
+    } : {}),
     autoHideMenuBar: process.platform !== 'darwin',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
