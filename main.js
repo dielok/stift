@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
@@ -64,6 +64,7 @@ function createWindow() {
     minHeight: 520,
     title: 'Stift',
     backgroundColor: '#f4f4f2',
+    icon: path.join(__dirname, 'build', 'stift.png'),
     autoHideMenuBar: process.platform !== 'darwin',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -135,6 +136,7 @@ app.whenReady().then(async () => {
   app.setName('Stift');
   knownFilesPath = path.join(app.getPath('userData'), 'known-markdown-files.json');
   await loadKnownFiles();
+  if (process.platform === 'darwin') app.dock.setIcon(nativeImage.createFromPath(path.join(__dirname, 'build', 'stift.png')));
   createMenu();
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
