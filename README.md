@@ -1,37 +1,31 @@
 # Stift for Desktop
 
-A small Electron desktop app for distraction-free Markdown writing. The app keeps the existing Stift editor and adds native Markdown file open/save dialogs and platform menus.
+A small Electron desktop app for distraction-free Markdown writing. It starts with a fresh blank note and places the caret in the editor immediately. Documents and preferences stay in the app's local browser storage; Markdown files are opened and saved through native file dialogs.
 
 ## Requirements
 
-- Node.js 20 or newer
+- Node.js 22.12 or newer
 - npm
 
 ## Run locally
 
 ```sh
-cd stift-electron
 npm install
 npm start
 ```
 
-## Build installers
+## Package the app
 
-Build for the current platform:
-
-```sh
-npm run dist
-```
-
-Or target a platform explicitly:
+These commands create a platform app bundle in `dist/` (they do not create an installer):
 
 ```sh
-npm run dist:mac
-npm run dist:win
-npm run dist:linux
+npm run package:mac          # Intel Macs
+npm run package:mac:arm64    # Apple Silicon Macs
+npm run package:win          # Windows x64
+npm run package:linux        # Linux x64
 ```
 
-Build output is written to `dist/`. Cross-platform builds may require platform-specific tooling; the macOS `.dmg` should be built on macOS, and Windows installers are best built on Windows.
+The `package` script packages for the current host platform. Cross-platform packaging can require platform-specific tooling.
 
 ## Keyboard shortcuts
 
@@ -40,7 +34,7 @@ Build output is written to `dist/`. Cross-platform builds may require platform-s
 - `⌘/Ctrl+S`: Save
 - `⌘/Ctrl+Shift+S`: Save as
 
-The document archive and preferences continue to be stored in the app's local browser storage. Markdown files are only written when you use Save or Save as.
+The macOS Dock icon is loaded from `build/stift.png` while running from source. Packaged apps use the supplied `.icns`, `.ico` and `.png` assets.
 
 ## Security
 
