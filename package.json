@@ -8,22 +8,17 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron .",
-    "dist": "electron-builder",
-    "dist:mac": "electron-builder --mac",
-    "dist:win": "electron-builder --win",
-    "dist:linux": "electron-builder --linux"
+    "package": "electron-packager . Stift --out=dist --overwrite --asar",
+    "package:mac": "electron-packager . Stift --platform=darwin --arch=x64 --icon=build/stift.icns --out=dist --overwrite --asar",
+    "package:win": "electron-packager . Stift --platform=win32 --arch=x64 --icon=build/stift.ico --out=dist --overwrite --asar",
+    "package:linux": "electron-packager . Stift --platform=linux --arch=x64 --icon=build/stift.png --out=dist --overwrite --asar",
+    "package:mac:arm64": "electron-packager . Stift --platform=darwin --arch=arm64 --icon=build/stift.icns --out=dist --overwrite --asar"
   },
   "devDependencies": {
-    "electron": "^35.0.0",
-    "electron-builder": "^26.0.12"
+    "@electron/packager": "20.3.1",
+    "electron": "45.6.1"
   },
-  "build": {
-    "appId": "com.dielok.stift",
-    "productName": "Stift",
-    "files": ["main.js", "preload.js", "index.html"],
-    "directories": { "buildResources": "build" },
-    "mac": { "category": "public.app-category.productivity", "icon": "build/stift.icns", "target": ["dmg", "zip"], "fileAssociations": [{ "ext": "md", "name": "Markdown Document", "role": "Editor" }] },
-    "win": { "icon": "build/stift.ico", "target": ["nsis", "zip"], "fileAssociations": [{ "ext": "md", "name": "Markdown Document" }] },
-    "linux": { "icon": "build/stift.png", "category": "Office", "target": ["AppImage", "deb"] }
+  "engines": {
+    "node": ">=22.12.0"
   }
 }
