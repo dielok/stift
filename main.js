@@ -225,7 +225,16 @@ ipcMain.handle('stift:database-info', async () => {
     encryptionBackend = safeStorage.getSelectedStorageBackend?.() || 'System-Schlüsselbund';
     if (encryptionBackend === 'basic_text') encryptionAvailable = false;
   } catch { /* The settings view reports that encryption is unavailable. */ }
-  return { path: databasePath, encrypted: true, encryptionAvailable, encryptionBackend };
+  let sizeBytes = 0;
+  let lastSavedAt = null;
+  try {
+    const stats = await fs.stat(databasePath);
+    sizeBytes = stats.size;
+    lastSavedAt = stats.mtimeMs;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  return { path: databasePath, encrypted: true, encryptionAvailable, encryptionBackend, sizeBytes, lastSavedAt };
 });
 
 ipcMain.handle('stift:database-load', async () => readEncryptedDatabase(databasePath));
