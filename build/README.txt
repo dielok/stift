@@ -1,24 +1,9 @@
-Stift Electron icons
+Stift Electron icons — paragraph crop edition
 
-stift.png  1024 x 1024 PNG with transparent rounded corners
-stift.icns macOS application bundle icon
-stift.ico  Windows multi-resolution icon
+stift.png  1024 x 1024 PNG master icon. Used by the macOS Dock at startup
+           and as the Linux window icon.
+stift.icns Multi-resolution macOS application icon.
+stift.ico  Windows multi-resolution application icon.
 
-For an Electron BrowserWindow (Windows/Linux):
-
-  const win = new BrowserWindow({
-    icon: path.join(__dirname, 'assets', 'stift.png')
-  });
-
-When packaging, configure the packager to use:
-- macOS: stift.icns
-- Windows: stift.ico
-- Linux window/dock icon: stift.png
-
-Example electron-builder configuration:
-
-  "build": {
-    "mac": { "icon": "assets/stift.icns" },
-    "win": { "icon": "assets/stift.ico" },
-    "linux": { "icon": "assets/stift.png" }
-  }
+The Electron app loads build/stift.png with app.dock.setIcon(...) on macOS.
+The npm package scripts use these files for macOS, Windows, and Linux builds.
