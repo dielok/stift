@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('stift', {
   saveDatabase: (documents) => ipcRenderer.invoke('stift:database-save', documents),
   chooseDatabaseLocation: () => ipcRenderer.invoke('stift:database-choose-location'),
   showError: (message) => ipcRenderer.invoke('stift:show-error', message),
+  setDarkMode: (enabled) => ipcRenderer.invoke('stift:set-dark-mode', enabled === true),
   setTitle: (title) => ipcRenderer.send('stift:set-title', title),
   onMenu: (callback) => {
     if (typeof callback !== 'function') return;

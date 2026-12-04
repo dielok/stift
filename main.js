@@ -9,6 +9,8 @@ let knownFilesPath;
 let databasePath;
 let databaseSettingsPath;
 let databaseWriteQueue = Promise.resolve();
+let appearanceSettingsPath;
+let darkMode = false;
 const markdownFilters = [{ name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }];
 const databaseHeader = Buffer.from('STIFT-ENCRYPTED-DB-1\n', 'utf8');
 
@@ -119,6 +121,23 @@ async function loadDatabasePath() {
   return path.join(app.getPath('userData'), 'stift-database.enc');
 }
 
+async function loadDarkMode() {
+  try {
+    const stored = JSON.parse(await fs.readFile(appearanceSettingsPath, 'utf8'));
+    return stored.darkMode === true;
+  } catch { return false; }
+}
+
+async function saveDarkMode(value) {
+  darkMode = value === true;
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setBackgroundColor(darkMode ? '#070c12' : '#f4f4f2');
+  const temporaryPath = `${appearanceSettingsPath}.${process.pid}.tmp`;
+  await fs.mkdir(path.dirname(appearanceSettingsPath), { recursive: true });
+  await fs.writeFile(temporaryPath, JSON.stringify({ darkMode }));
+  await fs.rename(temporaryPath, appearanceSettingsPath);
+  return darkMode;
+}
+
 function createMenu() {
   const template = [
     {
@@ -158,7 +177,8 @@ function createWindow() {
     minWidth: 680,
     minHeight: 520,
     title: 'Stift',
-    backgroundColor: '#f4f4f2',
+    backgroundColor: darkMode ? '#070c12' : '#f4f4f2',
+    show: false,
     icon: path.join(__dirname, 'build', 'stift.png'),
     autoHideMenuBar: process.platform !== 'darwin',
     webPreferences: {
@@ -170,8 +190,13 @@ function createWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  mainWindow.once('ready-to-show', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
+  });
   mainWindow.on('closed', () => { mainWindow = null; });
 }
+
+ipcMain.handle('stift:set-dark-mode', async (_event, value) => saveDarkMode(value));
 
 ipcMain.handle('stift:database-info', async () => {
   let encryptionAvailable = false;
@@ -294,7 +319,9 @@ app.whenReady().then(async () => {
   const userDataPath = app.getPath('userData');
   knownFilesPath = path.join(userDataPath, 'known-markdown-files.json');
   databaseSettingsPath = path.join(userDataPath, 'settings.json');
+  appearanceSettingsPath = path.join(userDataPath, 'appearance.json');
   databasePath = await loadDatabasePath();
+  darkMode = await loadDarkMode();
   await loadKnownFiles();
   if (process.platform === 'darwin') app.dock.setIcon(nativeImage.createFromPath(path.join(__dirname, 'build', 'stift.png')));
   createMenu();
