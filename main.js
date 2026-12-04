@@ -159,7 +159,7 @@ function createMenu() {
     {
       label: 'Datei',
       submenu: [
-        { label: 'Neue Notiz', accelerator: 'CmdOrCtrl+N', click: () => sendMenuAction('new') },
+        { label: 'Neues Dokument', accelerator: 'CmdOrCtrl+N', click: () => sendMenuAction('new') },
         { label: 'Öffnen …', accelerator: 'CmdOrCtrl+O', click: () => sendMenuAction('open') },
         { type: 'separator' },
         { label: 'Speichern', accelerator: 'CmdOrCtrl+S', click: () => sendMenuAction('save') },
