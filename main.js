@@ -63,6 +63,7 @@ function normalizeDatabaseDocs(value) {
       id: doc.id,
       body: doc.body,
       updated: Number.isFinite(Number(doc.updated)) ? Number(doc.updated) : Date.now(),
+      createdAt: Number.isFinite(Number(doc.createdAt)) ? Number(doc.createdAt) : (Number.isFinite(Number(doc.updated)) ? Number(doc.updated) : Date.now()),
       filePath: typeof doc.filePath === 'string' ? doc.filePath : null,
     };
   });
