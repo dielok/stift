@@ -50,3 +50,47 @@ test('Core editor surfaces are present in the renderer', () => {
     assert.ok(html.includes(`id="${id}"`), `missing editor element: ${id}`);
   }
 });
+
+function extractFunction(source, name, nextName) {
+  const start = source.indexOf(`function ${name}(`);
+  const end = source.indexOf(`function ${nextName}(`, start + 1);
+  assert.ok(start >= 0, `missing function: ${name}`);
+  assert.ok(end > start, `missing boundary after function: ${name}`);
+  return source.slice(start, end).trim();
+}
+
+test('Font size preference is not wired as a boolean switch', () => {
+  assert.match(html, /modal\.querySelectorAll\('\[role="switch"\]\[data-pref\]'\)/);
+  assert.doesNotMatch(html, /modal\.querySelectorAll\('\[data-pref\]'\)/);
+});
+
+test('Configured font size remains effective on narrow windows', () => {
+  assert.match(html, /\.body-highlight,\.body-input\{[^}]*font-size:var\(--editor-font-size/);
+  assert.match(html, /\.preview\{[^}]*font-size:var\(--editor-font-size/);
+  assert.doesNotMatch(html, /\.body-input,\.preview\{font-size:\d+px\}/);
+});
+
+test('The mirrored selection stays transparent in dark mode', () => {
+  const rules = [...html.matchAll(/body\.dark \.editor-selection\{([^}]*)\}/g)]
+    .map((match) => match[1]);
+  assert.ok(rules.length > 0, 'dark mode should define editor selection styling');
+  for (const rule of rules) assert.match(rule, /background:transparent/);
+});
+
+test('Fenced code remains literal Markdown text in the preview', () => {
+  const script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)][1][1];
+  const highlighterSource = extractFunction(script, 'highlightCode', 'md');
+  const markdownSource = extractFunction(script, 'md', 'sentenceAt');
+  const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[char]);
+  const context = vm.createContext({ escapeHtml });
+  context.highlightCode = vm.runInContext(`(${highlighterSource})`, context);
+  const markdown = vm.runInContext(`(${markdownSource})`, context);
+  const rendered = markdown('~~~js\n**not bold** _not italic_ <tag>\n~~~');
+  assert.match(rendered, /<pre class="code-block"><code class="language-js">/);
+  assert.match(rendered, /\*\*not bold\*\*/);
+  assert.match(rendered, /_not italic_/);
+  assert.match(rendered, /&lt;tag&gt;/);
+  assert.doesNotMatch(rendered, /<strong>|<em>/);
+});
