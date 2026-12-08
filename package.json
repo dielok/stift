@@ -12,7 +12,8 @@
     "package:mac": "electron-packager . Stift --platform=darwin --arch=x64 --icon=build/stift.icns --out=dist --overwrite --asar",
     "package:win": "electron-packager . Stift --platform=win32 --arch=x64 --icon=build/stift.ico --out=dist --overwrite --asar",
     "package:linux": "electron-packager . Stift --platform=linux --arch=x64 --icon=build/stift.png --out=dist --overwrite --asar",
-    "package:mac:arm64": "electron-packager . Stift --platform=darwin --arch=arm64 --icon=build/stift.icns --out=dist --overwrite --asar"
+    "package:mac:arm64": "electron-packager . Stift --platform=darwin --arch=arm64 --icon=build/stift.icns --out=dist --overwrite --asar",
+    "test": "node --test"
   },
   "devDependencies": {
     "@electron/packager": "20.3.1",
