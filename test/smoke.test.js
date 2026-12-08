@@ -31,6 +31,7 @@ test('Database document normalization accepts valid documents and rejects malfor
   assert.equal(document.id, 'doc-1');
   assert.equal(document.body, 'Text');
   assert.equal(document.updated, 123);
+  assert.equal(document.createdAt, 123);
   assert.equal(document.filePath, null);
   assert.throws(() => normalizeDatabaseDocs({}), /Dokumentliste/);
   assert.throws(() => normalizeDatabaseDocs([null]), /ungültiges Dokument/);
