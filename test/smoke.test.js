@@ -88,7 +88,7 @@ test('Fenced code remains literal Markdown text in the preview', () => {
   const context = vm.createContext({ escapeHtml });
   context.highlightCode = vm.runInContext(`(${highlighterSource})`, context);
   const markdown = vm.runInContext(`(${markdownSource})`, context);
-  const rendered = markdown('~~~js\n**not bold** _not italic_ <tag>\n~~~');
+  const rendered = markdown('```js\n**not bold** _not italic_ <tag>\n```');
   assert.match(rendered, /<pre class="code-block"><code class="language-js">/);
   assert.match(rendered, /\*\*not bold\*\*/);
   assert.match(rendered, /_not italic_/);
