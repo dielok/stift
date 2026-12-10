@@ -16,19 +16,29 @@ function extractFunction(source, name, nextName) {
 }
 
 describe('Editor-Auswahl', () => {
-  it('zeigt die native Textarea-Auswahl in hellem und dunklem Theme', () => {
-    const lightRules = [...html.matchAll(/\.body-input::selection\{([^}]*)\}/g)]
+  it('behält die native Auswahl, malt sie aber im Textspiegel in beiden Themes', () => {
+    const mirrorSelectionRules = [...html.matchAll(/\.editor-selection\{([^}]*)\}/g)]
       .map((match) => match[1]);
-    const darkRules = [...html.matchAll(/body\.dark \.body-input::selection\{([^}]*)\}/g)]
-      .map((match) => match[1]);
-    assert.ok(lightRules.length > 0, 'light theme should define native textarea selection styling');
-    assert.ok(darkRules.length > 0, 'dark theme should define native textarea selection styling');
-    for (const rule of [...lightRules, ...darkRules]) {
+    assert.ok(mirrorSelectionRules.length >= 2, 'light and dark mirror selection styles should exist');
+    for (const rule of mirrorSelectionRules.slice(-2)) {
       const background = rule.match(/background:([^;}]+)/)?.[1];
-      assert.ok(background, 'native selection should have a background color');
+      assert.ok(background, 'mirror selection should have a visible background');
       assert.doesNotMatch(background, /^transparent$/i);
       assert.doesNotMatch(background, /rgba?\([^)]*,\s*0(?:\.0+)?\s*\)$/i);
     }
+
+    const hiddenNativeSelection = html.match(/\.body-input::selection,\s*body\.dark \.body-input::selection\{([^}]*)\}/)?.[1];
+    assert.ok(hiddenNativeSelection, 'native selection paint should be overridden in both themes');
+    assert.match(hiddenNativeSelection, /background:transparent!important/);
+    assert.match(hiddenNativeSelection, /color:transparent!important/);
+
+    const updateHighlight = extractFunction(
+      [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)][1][1],
+      'updateHighlight',
+      'updatePreview',
+    );
+    assert.match(updateHighlight, /selectionRange=\{start:body\.selectionStart,end:body\.selectionEnd\}/,
+      'the native textarea range should still drive the mirrored selection');
   });
 
   it('ordnet die native Auswahl denselben Markdown-Zeichen im Textspiegel zu', () => {

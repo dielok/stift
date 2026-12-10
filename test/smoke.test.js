@@ -71,11 +71,11 @@ test('Configured font size remains effective on narrow windows', () => {
   assert.doesNotMatch(html, /\.body-input,\.preview\{font-size:\d+px\}/);
 });
 
-test('The mirrored selection stays transparent in dark mode', () => {
+test('The mirrored selection is visible in dark mode', () => {
   const rules = [...html.matchAll(/body\.dark \.editor-selection\{([^}]*)\}/g)]
     .map((match) => match[1]);
   assert.ok(rules.length > 0, 'dark mode should define editor selection styling');
-  for (const rule of rules) assert.match(rule, /background:transparent/);
+  assert.match(rules.at(-1), /background:rgba\(/);
 });
 
 test('Fenced code remains literal Markdown text in the preview', () => {
