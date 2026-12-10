@@ -74,7 +74,7 @@ describe('Editor-Auswahl', () => {
       .replace(/&gt;/g, '>')
       .replace(/&quot;/g, '"')
       .replace(/&#39;/g, "'");
-    assert.equal(decodedSelectedText.replace(/\n/g, ''), value.slice(start, end).replace(/\n/g, ''));
+    assert.equal(decodedSelectedText, value.slice(start, end));
   });
 
   it('teilt Textarea und Textspiegel die Layoutmaße und Scrollposition', () => {
